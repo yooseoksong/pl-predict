@@ -103,3 +103,34 @@ document.addEventListener('touchmove', e => {
   const list = e.target.closest('.matches'), dx = e.touches[0].clientX - popX, dy = e.touches[0].clientY - startY;
   if (Math.abs(dy) > Math.abs(dx) && (!list || list.scrollHeight <= list.clientHeight + 1) && e.cancelable) e.preventDefault();
 }, { passive: false });
+
+// 보드 맨 위에서 아래로 당기면 새로고침 (새 댓글·답글 받기)
+if (!window.PHONE_FRAME) (() => {
+  const tip = document.createElement('div'); tip.id = 'pull'; tip.setAttribute('role', 'status'); document.body.append(tip);
+  const NEED = 70;                                     // 이만큼 당겨야 새로고침
+  let p = null, busy = false;
+  const show = (text, y) => { tip.textContent = text; tip.style.transform = `translate(-50%, ${y}px)`; tip.classList.toggle('on', !!text); };
+  document.addEventListener('touchstart', e => {
+    p = !busy && e.touches.length === 1 && document.body.dataset.tab === 'board' && scrollY <= 0 && !e.target.closest('.pop, #tabs, input, select')
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, dy: 0 } : null;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!p) return;
+    const dx = e.touches[0].clientX - p.x, dy = e.touches[0].clientY - p.y;
+    if (window.dragging || (!p.dy && Math.abs(dx) > Math.abs(dy))) { p = null; return show('', 0); }   // 좌우 밀기는 그대로
+    p.dy = Math.max(0, dy);
+    show(p.dy < 12 ? '' : p.dy < NEED ? '당겨서 새로고침' : '놓으면 새로고침', Math.min(p.dy / 2, 46));
+  }, { passive: true });
+  const end = async e => {
+    if (!p) return;
+    const go = e.type === 'touchend' && p.dy >= NEED; p = null;
+    if (!go) return show('', 0);
+    busy = true; show('불러오는 중…', 36);
+    try {
+      await refresh(); await loadInbox(); render();
+      show(SERVER && !fixtureInfo.live ? '연결을 확인해 주세요' : '새로고침 완료', 36);
+    } catch (err) { show('불러오지 못했어요', 36); }
+    setTimeout(() => { show('', 0); busy = false; }, 900);
+  };
+  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+})();
