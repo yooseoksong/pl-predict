@@ -201,7 +201,7 @@ const changed = (r, mine, d) => r.matches.some(m => m.status === 'scheduled' && 
   && [0, 1].some(i => String(d[m.id]?.[i] ?? '') !== String(mine.preds[m.id]?.[i] ?? '')));
 function submitButton(r, mine, d) {
   const same = !!mine && !changed(r, mine, d);
-  const undo = mine && !same ? `<button class="undo" data-undo="${r.no}" aria-label="제출했던 점수로 되돌리기" title="되돌리기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>` : '';
+  const undo = mine && !same ? `<button class="undo" data-undo="${r.no}" >제출한 픽으로 되돌리기</button>` : '';
   return `<div class="submit">${undo}<button class="primary ${same ? 'done' : ''}" data-submit="${r.no}" ${same ? 'disabled' : ''}>${!mine ? '제출하기' : same ? '제출 완료' : '수정 저장'}</button></div>`;
 }
 function markSubmit() {                 // 점수를 바꾸는 즉시 버튼 글자를 맞춤

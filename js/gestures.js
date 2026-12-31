@@ -127,21 +127,33 @@ if (!window.PHONE_FRAME) (() => {
     tip.setAttribute('aria-label', state === 'spin' ? '새로고침 중' : words.textContent);
     tip.style.transform = `translate(-50%, ${y}px)`; icon.style.transform = state === 'pull' ? `rotate(${turn}deg)` : '';
   };
-  document.addEventListener('touchstart', e => {
-    p = !busy && e.touches.length === 1 && document.body.dataset.tab === 'board' && scrollY <= 0 && !e.target.closest('.pop, #tabs, input, select')
-      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, dy: 0 } : null;
-  }, { passive: true });
-  document.addEventListener('touchmove', e => {
+  // 손가락이 화면 아래 끝에서 떨어지면 아이폰이 '뗐다'를 안 알려줄 때가 있음.
+  // 그래서 움직임이 잠깐 없으면 놓은 것으로 봄
+  let idle = 0;
+  const wait = () => { clearTimeout(idle); idle = setTimeout(() => end({ type: 'touchend' }), 700); };
+  const move = e => {
     if (!p) return;
     const dx = e.touches[0].clientX - p.x, dy = e.touches[0].clientY - p.y;
-    if (window.dragging || (!p.dy && Math.abs(dx) > Math.abs(dy))) { p = null; shift(0); return show('', 0); }   // 좌우 밀기는 그대로
+    if (window.dragging || (!p.dy && Math.abs(dx) > Math.abs(dy))) { p = null; clearTimeout(idle); shift(0); return show('', 0); }   // 좌우 밀기는 그대로
     p.dy = Math.max(0, dy);
     const y = stretch(p.dy);
     shift(y); show(p.dy < 12 ? '' : 'pull', Math.max(4, y / 2 - 18), p.dy * 3);
+    if (p.dy) wait();
+  };
+  document.addEventListener('touchstart', e => {
+    if (p && p.dy) end({ type: 'touchend' });            // 끝났다는 알림을 못 받은 이전 당김 마무리
+    p = !busy && e.touches.length === 1 && document.body.dataset.tab === 'board' && scrollY <= 0 && !e.target.closest('.pop, #tabs, input, select')
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, dy: 0 } : null;
+    if (!p) return;
+    // 당기는 중에 화면이 다시 그려져도 신호를 받도록 누른 곳에 직접 연결
+    const el = e.target, off = () => { el.removeEventListener('touchmove', move); el.removeEventListener('touchend', done); el.removeEventListener('touchcancel', done); };
+    const done = ev => { off(); end(ev); };
+    el.addEventListener('touchmove', move, { passive: true }); el.addEventListener('touchend', done); el.addEventListener('touchcancel', done);
   }, { passive: true });
   const end = async e => {
+    clearTimeout(idle);
     if (!p) return;
-    const go = e.type === 'touchend' && p.dy >= NEED; p = null;
+    const go = p.dy >= NEED; p = null;
     if (!go) { shift(0, true); return show('', 0); }
     busy = true; shift(48, true); show('spin', 10);
     const began = Date.now();
@@ -153,7 +165,6 @@ if (!window.PHONE_FRAME) (() => {
     shift(0, true);
     setTimeout(() => { show('', 0); busy = false; }, words.textContent ? 1500 : 0);
   };
-  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
 })();
 
 // 화면 끝에서 더 끌어도 아래 탭 바가 같이 딸려 움직이지 않게 (아이폰의 튕김 막기)
