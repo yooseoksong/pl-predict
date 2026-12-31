@@ -404,3 +404,19 @@ body[data-tab=sheet]:has(#dock:not(:empty)) main{padding-bottom:0}
 .form .w{background:#1f9d55}.form .l{background:#d93a3a}.form .d{background:#9aa0a6}
 /* 경기 시간 왼쪽 여백 */
 body[data-tab=sheet] .matches li{padding:0 3px 0 8px}
+
+/* 되돌리기 */
+.submit{position:relative}
+.submit .undo{position:absolute;z-index:2;right:6px;top:-10px;width:30px;height:30px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card,#fff);color:var(--accent);box-shadow:0 2px 8px #0003;display:flex;align-items:center;justify-content:center}
+.submit .undo svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* 밀 때 옆 화면의 높이를 실제 화면과 같게 (놓은 뒤 들썩이지 않게) */
+body[data-tab=sheet]:has(#dock:not(:empty)) .peek.has-submit{padding-bottom:0}
+body[data-tab=sheet]:has(#dock:not(:empty)) .peek:not(.has-submit){max-height:none;height:calc(100% + 114px + env(safe-area-inset-bottom))}
+body[data-tab=sheet]:has(#dock:empty) .peek.has-submit{padding-bottom:calc(114px + env(safe-area-inset-bottom))}
+/* 팝업 열고 닫기 */
+.pop.enter{animation:pop-fade .2s ease-out var(--past,0s) both}
+.pop.enter .info,.pop.swap .info{animation:pop-rise .2s cubic-bezier(.2,.8,.3,1) var(--past,0s) both}
+.pop.leave{pointer-events:none;animation:pop-fade .2s ease-in reverse both}
+.pop.leave .info{animation:pop-rise .2s ease-in reverse both}
+@keyframes pop-fade{from{opacity:0}}@keyframes pop-rise{from{opacity:0;transform:translateY(10px) scale(.96)}}
+@media (prefers-reduced-motion:reduce){.pop,.pop .info{animation:none!important}.pop.leave{display:none}}

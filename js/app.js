@@ -105,7 +105,7 @@ function peek(step) {
   const el = document.createElement('div'); el.className = 'peek'; el.inert = true; el.innerHTML = tab === 'board' ? board() : sheet();
   viewNo[tab] = saved; notice = savedNotice;
   el.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
-  el.querySelectorAll('[data-submit]').forEach(x => x.remove());
+  el.querySelectorAll('.submit').forEach(x => { el.classList.add('has-submit'); x.remove(); });   // 밀리는 화면에는 버튼을 넣지 않고 자리만 맞춤
   return el;
 }
 // 양옆 라운드는 손대기 전에 미리, 한 번에 하나씩 만들어 숨겨 둠 (밀기 시작할 때 멈칫하지 않게)
@@ -201,12 +201,13 @@ const changed = (r, mine, d) => r.matches.some(m => m.status === 'scheduled' && 
   && [0, 1].some(i => String(d[m.id]?.[i] ?? '') !== String(mine.preds[m.id]?.[i] ?? '')));
 function submitButton(r, mine, d) {
   const same = !!mine && !changed(r, mine, d);
-  return `<button class="primary ${same ? 'done' : ''}" data-submit="${r.no}" ${same ? 'disabled' : ''}>${!mine ? '제출하기' : same ? '제출 완료' : '수정 저장'}</button>`;
+  const undo = mine && !same ? `<button class="undo" data-undo="${r.no}" aria-label="제출했던 점수로 되돌리기" title="되돌리기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>` : '';
+  return `<div class="submit">${undo}<button class="primary ${same ? 'done' : ''}" data-submit="${r.no}" ${same ? 'disabled' : ''}>${!mine ? '제출하기' : same ? '제출 완료' : '수정 저장'}</button></div>`;
 }
 function markSubmit() {                 // 점수를 바꾸는 즉시 버튼 글자를 맞춤
   const b = $('#dock [data-submit]'); if (!b) return;
   const r = rounds.find(x => x.no === Number(b.dataset.submit)), mine = entriesOf(r.no)[state.me]; if (!mine) return;
-  b.outerHTML = submitButton(r, mine, drafts[r.no]);
+  b.parentElement.outerHTML = submitButton(r, mine, drafts[r.no]);
   if (notice === '저장했어요.') { notice = ''; const p = $('#view > [role=alert]'); if (p) p.textContent = ''; }
 }
 
@@ -410,7 +411,24 @@ function join() {
 
 const THEMES = { green:['그린','#12734a'], blue:['블루','#1f5fd6'], red:['레드','#c8102e'], night:['미드나이트','#14171c'] };
 const joined_tab = () => me() && rounds.length ? tab : 'join';
+// 팝업은 열릴 때와 닫힐 때만 부드럽게 (화면을 다시 그릴 때는 그대로)
+const FADE = 200;
+let popOpened = 0, popSwapped = false;
+function animatePop(old, scroll) {
+  const now = $('#view > .pop'), label = el => el?.querySelector('.info').getAttribute('aria-label');
+  if (now) {
+    if (label(now) !== label(old)) { popOpened = performance.now(); popSwapped = !!old; }
+    const past = performance.now() - popOpened;
+    if (past < FADE) { now.classList.add(popSwapped ? 'swap' : 'enter'); now.style.setProperty('--past', -past + 'ms'); }
+  } else if (old) {                       // 닫힌 팝업의 모습을 잠깐 남겨 서서히 지움
+    old.classList.remove('enter', 'swap'); old.classList.add('leave'); old.inert = true;
+    document.body.append(old);
+    const box = old.querySelector('.scroll'); if (box) box.scrollTop = scroll;
+    setTimeout(() => old.remove(), FADE);
+  }
+}
 function render() {
+  const oldPop = $('#view > .pop'), oldScroll = oldPop?.querySelector('.scroll')?.scrollTop || 0;
   const color = THEMES[me()?.color] ? me().color : 'green';   // 참가자별 앱 색상
   document.body.dataset.color = color;
   document.body.dataset.tab = joined_tab();
@@ -425,10 +443,11 @@ function render() {
   const body = me() && !rounds.length ? '<p class="status">경기 일정을 아직 받지 못했어요. 잠시 뒤에 다시 열어주세요.</p>' : !joined ? join() : ({ board, sheet, stats, profile })[tab]();
   $('#view').innerHTML = joined ? (inSub() ? `<div class="page">${SUBTITLE}<div class="flow">${body}</div></div>` : body) + personPop() + inboxPop() + formPop() : body;
   // 제출 버튼은 밀리는 화면 밖에 두어 라운드를 넘길 때도 제자리에 있게 함
-  const submitEl = joined && tab === 'sheet' && $('#view > [data-submit]');
+  const submitEl = joined && tab === 'sheet' && $('#view > .submit');
   $('#dock').replaceChildren(...(submitEl ? [submitEl] : []));
   if (scrolled && $('.person .scroll')) $('.person .scroll').scrollTop = scrolled;
   lockPage(!!$('#view > .pop'));
+  animatePop(oldPop, oldScroll);
   const now = $('.board');
   if (now) { now.dataset.no = viewNo.board || boardDefault(); if (keep && keep[0] === now.dataset.no) now.scrollLeft = keep[1]; }
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
@@ -479,6 +498,7 @@ document.addEventListener('click', async e => {
   }
   else if (d.wear) { me().look[d.wear] = d.val; saveMe(); }
   else if (d.dice) randomFill(Number(d.dice));
+  else if (d.undo) { const no = Number(d.undo); drafts[no] = JSON.parse(JSON.stringify(entriesOf(no)[state.me].preds)); notice = ''; }
   else if (d.submit) return submit(Number(d.submit));
   else return;
   render();
