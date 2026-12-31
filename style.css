@@ -377,3 +377,13 @@ html:has(body[data-tab=board]),body[data-tab=board]{overscroll-behavior-y:contai
 #pull{position:fixed;left:50%;top:env(safe-area-inset-top);z-index:15;padding:6px 14px;border-radius:99px;background:var(--card,#fff);box-shadow:0 2px 10px #0002;font-size:12px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
 #pull.on{opacity:1}
 .info.inbox li span{white-space:pre-wrap;overflow-wrap:anywhere}.info.inbox small{font-size:11px;color:var(--mute);overflow-wrap:anywhere}
+
+/* 새로고침 아이콘, 큰 알림함, 화면 튕김 막기 */
+html,body{overscroll-behavior:none}
+#pull{width:36px;height:36px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%}
+#pull svg{width:20px;height:20px;fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#pull.spin svg{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#pull.text{width:auto;padding:0 14px}#pull.text svg{display:none}
+.pop:has(.inbox){padding:calc(env(safe-area-inset-top) + 16px) 12px calc(env(safe-area-inset-bottom) + 16px)}
+.pop .info.person.inbox{max-width:520px;height:100%;max-height:100%}
+.info.inbox li button{font-size:15px;padding:14px}.info.inbox small,.info.inbox time{font-size:12px}

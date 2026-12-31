@@ -107,9 +107,17 @@ document.addEventListener('touchmove', e => {
 // 보드 맨 위에서 아래로 당기면 새로고침 (새 댓글·답글 받기)
 if (!window.PHONE_FRAME) (() => {
   const tip = document.createElement('div'); tip.id = 'pull'; tip.setAttribute('role', 'status'); document.body.append(tip);
+  tip.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg><span></span>';
+  const icon = tip.querySelector('svg'), words = tip.querySelector('span');
   const NEED = 70;                                     // 이만큼 당겨야 새로고침
   let p = null, busy = false;
-  const show = (text, y) => { tip.textContent = text; tip.style.transform = `translate(-50%, ${y}px)`; tip.classList.toggle('on', !!text); };
+  // state: '' 숨김, 'pull' 당기는 중, 'spin' 불러오는 중, 그 밖의 글자는 실패 안내
+  const show = (state, y, turn = 0) => {
+    words.textContent = state === 'pull' || state === 'spin' ? '' : state;
+    tip.classList.toggle('spin', state === 'spin'); tip.classList.toggle('text', !!words.textContent); tip.classList.toggle('on', !!state);
+    tip.setAttribute('aria-label', state === 'spin' ? '새로고침 중' : words.textContent);
+    tip.style.transform = `translate(-50%, ${y}px)`; icon.style.transform = state === 'pull' ? `rotate(${turn}deg)` : '';
+  };
   document.addEventListener('touchstart', e => {
     p = !busy && e.touches.length === 1 && document.body.dataset.tab === 'board' && scrollY <= 0 && !e.target.closest('.pop, #tabs, input, select')
       ? { x: e.touches[0].clientX, y: e.touches[0].clientY, dy: 0 } : null;
@@ -119,18 +127,35 @@ if (!window.PHONE_FRAME) (() => {
     const dx = e.touches[0].clientX - p.x, dy = e.touches[0].clientY - p.y;
     if (window.dragging || (!p.dy && Math.abs(dx) > Math.abs(dy))) { p = null; return show('', 0); }   // 좌우 밀기는 그대로
     p.dy = Math.max(0, dy);
-    show(p.dy < 12 ? '' : p.dy < NEED ? '당겨서 새로고침' : '놓으면 새로고침', Math.min(p.dy / 2, 46));
+    show(p.dy < 12 ? '' : 'pull', Math.min(p.dy / 2, 46), p.dy * 3);
   }, { passive: true });
   const end = async e => {
     if (!p) return;
     const go = e.type === 'touchend' && p.dy >= NEED; p = null;
     if (!go) return show('', 0);
-    busy = true; show('불러오는 중…', 36);
+    busy = true; show('spin', 36);
+    const began = Date.now();
     try {
       await refresh(); await loadInbox(); render();
-      show(SERVER && !fixtureInfo.live ? '연결을 확인해 주세요' : '새로고침 완료', 36);
+      await new Promise(ok => setTimeout(ok, 600 - (Date.now() - began)));      // 너무 빨리 사라져 안 보이지 않게
+      show(SERVER && !fixtureInfo.live ? '연결을 확인해 주세요' : '', 36);
     } catch (err) { show('불러오지 못했어요', 36); }
-    setTimeout(() => { show('', 0); busy = false; }, 900);
+    setTimeout(() => { show('', 0); busy = false; }, words.textContent ? 1500 : 0);
   };
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+})();
+
+// 화면 끝에서 더 끌어도 아래 탭 바가 같이 딸려 움직이지 않게 (아이폰의 튕김 막기)
+if (!window.PHONE_FRAME) (() => {
+  let x = 0, y = 0, sideways = null;
+  document.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; sideways = null; }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    const dx = e.touches[0].clientX - x, dy = e.touches[0].clientY - y;
+    x += dx; y += dy;
+    if (sideways === null && (dx || dy)) sideways = Math.abs(dx) > Math.abs(dy);
+    // 팝업·시트지는 위에서 따로 처리
+    if (sideways || !dy || !e.cancelable || document.body.dataset.tab === 'sheet' || e.target.closest('.pop')) return;
+    const end = document.scrollingElement.scrollHeight - innerHeight;
+    if (e.target.closest('#tabs') || (dy > 0 ? scrollY <= 0 : scrollY >= end - 1)) e.preventDefault();
+  }, { passive: false });
 })();
