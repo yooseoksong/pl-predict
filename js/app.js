@@ -128,7 +128,7 @@ function comments(no) {
     const p = player(c.by);
     const used = Object.entries(c.reactions).filter(([, who]) => who.length).map(([e, who]) =>
       `<button data-react="${esc(e)}" data-id="${c.id}" data-no="${no}" aria-pressed="${who.includes(state.me)}">${e} ${who.length}</button>`).join('');
-    return `<li><div class="bubble"><button class="face" data-who="${p.id}" aria-label="${esc(p.nick)} 프로필 보기">${avatarSVG(p.look, 22)}</button><div><p class="by"><button class="name" data-who="${p.id}">${label(p)}</button> <time>${ago(c.at)}</time></p><p>${esc(c.text)}</p>
+    return `<li data-c="${c.id}"><div class="bubble"><button class="face" data-who="${p.id}" aria-label="${esc(p.nick)} 프로필 보기">${avatarSVG(p.look, 22)}</button><div><p class="by"><button class="name" data-who="${p.id}">${label(p)}</button> <time>${ago(c.at)}</time></p><p>${esc(c.text)}</p>
       <div class="acts">${used}<button data-pick="${c.id}" aria-label="이모티콘 반응">＋🙂</button><button data-reply="${c.id}">답글</button></div>
       ${pickFor === c.id ? `<div class="acts picker">${EMOJIS.map(e => `<button data-react="${e}" data-id="${c.id}" data-no="${no}">${e}</button>`).join('')}<input id="emo-${c.id}" class="emo" data-emo="${c.id}" data-no="${no}" autocomplete="off" aria-label="다른 이모티콘 입력" placeholder="다른 이모티콘"></div>` : ''}
       ${replyTo === c.id ? commentForm(no, c.id, p.nick + '님에게 답글') : ''}</div></div>
@@ -387,11 +387,13 @@ function render() {
   const joined = !!me() && rounds.length > 0;
   $('#tabs').hidden = !joined;
   $('#title').hidden = !joined || (tab === 'profile' && !!closet);
+  $('#bell').hidden = !SERVER || !joined || tab !== 'board';
+  $('#bell').classList.toggle('new', unread());
   $('#title').textContent = { board:'보드', sheet:'시트지', stats:'통계', profile:'프로필' }[tab];
   const old = $('.board'), keep = old && [old.dataset.no, old.scrollLeft];
   const scrolled = $('.person .scroll')?.scrollTop;
   const body = me() && !rounds.length ? '<p class="status">경기 일정을 아직 받지 못했어요. 잠시 뒤에 다시 열어주세요.</p>' : !joined ? join() : ({ board, sheet, stats, profile })[tab]();
-  $('#view').innerHTML = joined ? (inSub() ? `<div class="page">${SUBTITLE}<div class="flow">${body}</div></div>` : body) + personPop() : body;
+  $('#view').innerHTML = joined ? (inSub() ? `<div class="page">${SUBTITLE}<div class="flow">${body}</div></div>` : body) + personPop() + inboxPop() : body;
   if (scrolled && $('.person .scroll')) $('.person .scroll').scrollTop = scrolled;
   lockPage(!!$('#view > .pop'));
   const now = $('.board');
@@ -405,12 +407,15 @@ function render() {
 }
 
 document.addEventListener('click', async e => {
-  if (e.target.classList.contains('pop')) { matchOpen = viewing = null; return render(); }
+  if (e.target.classList.contains('pop')) { matchOpen = viewing = null; inboxOpen = false; return render(); }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
+  if (b.id === 'bell') return openInbox();
+  if (d.notice) return goNotice(inbox.find(n => n.id === Number(d.notice)));
   if (d.push !== undefined) { await Push.enable(); }
+  else if (d.inboxclose !== undefined) inboxOpen = false;
   else if (d.colorPick) { me().color = d.colorPick; saveMe(); }
-  else if (d.tab) { matchOpen = viewing = null; alertError = ''; tab = d.tab; closet = false; scrollTo(0, 0); notice = ''; viewNo = { board:null, sheet:null }; }
+  else if (d.tab) { matchOpen = viewing = null; inboxOpen = false; alertError = ''; tab = d.tab; closet = false; scrollTo(0, 0); notice = ''; viewNo = { board:null, sheet:null }; }
   else if (d.move) { const cur = viewNo[d.key] || (d.key === 'board' ? boardDefault() : sheetDefault()); viewNo[d.key] = rounds[rounds.findIndex(r => r.no === cur) + Number(d.move)].no; notice = ''; }
   else if (d.cat) statCat = d.cat;
   else if (d.closet) { closet = d.closet === '0' ? false : d.closet; renamed = false; delete texts.nick; delete texts.name; scrollTo(0, 0); }
@@ -461,7 +466,7 @@ document.addEventListener('input', e => {
   const no = viewNo.sheet || sheetDefault(), v = drafts[no][t.dataset.m] || (drafts[no][t.dataset.m] = ['', '']);
   v[Number(t.dataset.i)] = t.value;
 });
-document.addEventListener('submit', e => {
+document.addEventListener('submit', async e => {
   e.preventDefault();
   if (e.target.classList.contains('say')) {
     const { no, parent } = e.target.dataset, k = no + ':' + parent, text = (texts[k] || '').trim(); if (!text) return;
@@ -478,10 +483,16 @@ document.addEventListener('submit', e => {
   if (e.target.id === 'before') { addAlert(Number($('#bh').value) * 60 + Number($('#bm').value)); return render(); }
   if (e.target.id === 'at') { const [h, m] = $('#at-time').value.split(':').map(Number); addAlert(Number($('#ad').value) * 1440 - (h * 60 + m)); return render(); }
   if (e.target.id !== 'join') return;
-  enter($('#nick').value.trim(), $('#name').value.trim(), $('#pin').value.trim());
+  const nick = $('#nick').value.trim(), name = $('#name').value.trim(), pin = $('#pin').value.trim();
+  // 들어가기 전에 알림 허용을 물어봄. 아이폰은 버튼을 누른 직후에만 창이 뜨므로 로그인보다 먼저
+  const ask = SERVER && name && /^\d{4}$/.test(pin) && Push.supported() && (!Push.ios() || Push.standalone()) && Notification.permission === 'default';
+  if (ask) { try { await Notification.requestPermission(); } catch (err) {} }
+  await enter(nick, name, pin);
+  if (SERVER && Server.token && Push.supported() && Notification.permission === 'granted') { await Push.enable(); Push.message = ''; }
 });
 (async () => { if (window.PHONE_FRAME) return; await refresh(); render(); Push.check();
-  setInterval(async () => { await refresh(); if (!window.dragging && me() && (tab === 'board' || tab === 'stats' || $('#view > .ranking')) && !/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); }, 30000);
+  await followNotice(); await loadInbox(); render();
+  setInterval(async () => { await refresh(); await loadInbox(); await followNotice(); if (!window.dragging && me() && (tab === 'board' || tab === 'stats' || $('#view > .ranking')) && !/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); }, 30000);
   setInterval(async () => {              // 마감 타이머
     const el = $('.timer'); if (!el) return;
     const box = el.closest('.deadline');

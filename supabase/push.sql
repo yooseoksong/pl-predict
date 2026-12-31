@@ -21,6 +21,17 @@ end $$;
 revoke execute on function public.pl_push(uuid, jsonb) from public;
 grant execute on function public.pl_push(uuid, jsonb) to anon, authenticated;
 
+-- 앱의 알림함: 내게 온 최근 알림
+create or replace function public.pl_inbox(p_token uuid) returns json
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare me int := app.who(p_token);
+begin
+  return (select coalesce(json_agg(json_build_object('id', id, 'kind', kind, 'ctx', ctx, 'at', floor(extract(epoch from created) * 1000)) order by id desc), '[]'::json)
+          from (select * from outbox where member_id = me and created > now() - interval '30 days' order by id desc limit 30) x);
+end $$;
+revoke execute on function public.pl_inbox(uuid) from public;
+grant execute on function public.pl_inbox(uuid) to anon, authenticated;
+
 create or replace function app.wants(p_member int, p_key text, p_default boolean) returns boolean language sql stable as $$
   select coalesce((alerts ->> 'on')::boolean, true) and coalesce((alerts ->> p_key)::boolean, p_default) from app.members where id = p_member $$;
 
@@ -83,9 +94,9 @@ begin
   select name into who from members where id = new.member_id;
   select member_id into target from comments where id = new.parent;
   if target is not null and target <> new.member_id and app.wants(target, 'reply', true) then
-    insert into outbox (member_id, kind, ctx) select id, 'reply', jsonb_build_object('name', name, 'from', who) from members where id = target;
+    insert into outbox (member_id, kind, ctx) select id, 'reply', jsonb_build_object('name', name, 'from', who, 'round', new.round_no, 'c', new.id) from members where id = target;
   end if;
-  insert into outbox (member_id, kind, ctx) select id, 'comment', jsonb_build_object('name', name, 'from', who)
+  insert into outbox (member_id, kind, ctx) select id, 'comment', jsonb_build_object('name', name, 'from', who, 'round', new.round_no, 'c', new.id)
   from members where id <> new.member_id and id is distinct from target and pin_hash is not null and app.wants(id, 'comment', false);
   return null;
 end $$;
@@ -93,12 +104,12 @@ drop trigger if exists push_comment on app.comments;
 create trigger push_comment after insert on app.comments for each row execute function app.on_comment();
 
 create or replace function app.on_reaction() returns trigger language plpgsql security definer set search_path = app, pg_temp as $$
-declare target int;
+declare target int; no int;
 begin
-  select member_id into target from comments where id = new.comment_id;
+  select member_id, round_no into target, no from comments where id = new.comment_id;
   if target <> new.member_id and app.wants(target, 'reaction', true)
      and not exists (select 1 from outbox where member_id = target and kind = 'reaction' and ctx ->> 'key' = new.comment_id || ':' || new.member_id) then
-    insert into outbox (member_id, kind, ctx) select target, 'reaction', jsonb_build_object('name', t.name, 'from', f.name, 'emoji', new.emoji, 'key', new.comment_id || ':' || new.member_id)
+    insert into outbox (member_id, kind, ctx) select target, 'reaction', jsonb_build_object('name', t.name, 'from', f.name, 'emoji', new.emoji, 'key', new.comment_id || ':' || new.member_id, 'round', no, 'c', new.comment_id)
     from members t, members f where t.id = target and f.id = new.member_id;
   end if;
   return null;

@@ -52,6 +52,7 @@
 - `witty` 가 false 면 지난 라운드 결과(1등·꼴찌·지각)를 넘기지 않기
 - 내 댓글에 답글·반응: 바로 전송 (본인 것 제외, 반응은 묶어서)
 - 구성: `sw.js`, `js/push.js`(권한·등록), `supabase/push.sql`(1분마다 `app.push_tick`), Edge Function `push`(`tools/build-push.js` 로 만듦. VAPID 비밀키가 들어가므로 커밋 금지, JWT 검사 끔). 공개키는 `js/config.js`. 실제 Supabase 발송은 아직 확인 전.
+- 알림함: 보드 탭 종 버튼(`js/inbox.js`, `pl_inbox`). 알림을 누르면 `sw.js` 가 Cache 에 적고 앱이 해당 화면·댓글로 이동. 로그인 버튼을 누르면 권한을 먼저 물어봄
 - HTTPS 필수, 아이폰은 iOS 16.4+ 에서 홈 화면에 추가 후 버튼으로 권한 허용
 
 ## 6. 배포
