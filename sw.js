@@ -3,7 +3,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('push', e => {
   const d = e.data ? e.data.json() : {};
-  e.waitUntil(self.registration.showNotification(d.title || 'PL 승부예측', { body: d.body || '', icon: 'icon-192.png', tag: d.tag }));
+  e.waitUntil(self.registration.showNotification(d.title || '픽마감', { body: d.body || '', icon: 'icon-192.png', tag: d.tag }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
