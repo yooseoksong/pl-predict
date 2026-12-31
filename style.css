@@ -420,3 +420,11 @@ body[data-tab=sheet]:has(#dock:empty) .peek.has-submit{padding-bottom:calc(114px
 .pop.leave .info{animation:pop-rise .2s ease-in reverse both}
 @keyframes pop-fade{from{opacity:0}}@keyframes pop-rise{from{opacity:0;transform:translateY(10px) scale(.96)}}
 @media (prefers-reduced-motion:reduce){.pop,.pop .info{animation:none!important}.pop.leave{display:none}}
+
+/* 제목 줄: 종 아이콘은 제목과 한 몸으로 움직임 */
+#head{position:relative;width:100%;flex:none}
+#head #bell{top:9px;right:max(16px,calc(50% - 364px))}
+/* 보드 아래 여백: 마지막 댓글이 탭 바 위로 충분히 올라오게 */
+body[data-tab=board] #view{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+/* 팝업 배경: 맨 위(상태바 쪽)는 어둡게 하지 않고 서서히 어두워져 경계가 생기지 않게 */
+.pop{background:linear-gradient(to bottom,transparent 0,#0006 calc(env(safe-area-inset-top) + 110px))}

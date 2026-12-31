@@ -111,8 +111,15 @@ if (!window.PHONE_FRAME) (() => {
   const icon = tip.querySelector('svg'), words = tip.querySelector('span');
   const NEED = 70;                                     // 이만큼 당겨야 새로고침
   let p = null, busy = false;
-  const page = () => document.querySelectorAll('#title, #view, #bell');
-  const shift = (y, smooth) => page().forEach(el => { el.style.transition = smooth ? 'transform .22s ease' : ''; el.style.transform = y ? `translateY(${y}px)` : ''; });
+  const page = document.querySelectorAll('#head, #view');
+  let settle = 0;
+  // 움직임 설정(transition)은 끝나면 꼭 지움. 남아 있으면 좌우로 밀 때 화면이 튐
+  const shift = (y, smooth) => {
+    clearTimeout(settle);
+    page.forEach(el => { el.style.transition = smooth ? 'transform .28s cubic-bezier(.2,.8,.3,1)' : ''; el.style.transform = y ? `translateY(${y}px)` : ''; });
+    if (smooth) settle = setTimeout(() => page.forEach(el => el.style.transition = ''), 300);
+  };
+  const stretch = dy => innerHeight * (1 - 1 / (dy * .6 / innerHeight + 1));   // 당길수록 조금씩 무거워지고 끝은 없음
   // state: '' 숨김, 'pull' 당기는 중, 'spin' 불러오는 중, 그 밖의 글자는 실패 안내
   const show = (state, y, turn = 0) => {
     words.textContent = state === 'pull' || state === 'spin' ? '' : state;
@@ -129,8 +136,8 @@ if (!window.PHONE_FRAME) (() => {
     const dx = e.touches[0].clientX - p.x, dy = e.touches[0].clientY - p.y;
     if (window.dragging || (!p.dy && Math.abs(dx) > Math.abs(dy))) { p = null; shift(0); return show('', 0); }   // 좌우 밀기는 그대로
     p.dy = Math.max(0, dy);
-    const y = Math.min(p.dy / 2, 56);
-    shift(y); show(p.dy < 12 ? '' : 'pull', Math.max(0, y - 44) + 8, p.dy * 3);
+    const y = stretch(p.dy);
+    shift(y); show(p.dy < 12 ? '' : 'pull', Math.max(4, y / 2 - 18), p.dy * 3);
   }, { passive: true });
   const end = async e => {
     if (!p) return;
