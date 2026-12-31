@@ -39,6 +39,22 @@ const roundNav = (key, r) => `<div class="nav"><button data-move="-1" data-key="
     `<option value="${x.no}" ${x.no === r.no ? 'selected' : ''}>${x.no}라운드${key === 'sheet' && entriesOf(x.no)[state.me] ? ' ✓' : ''}</option>`).join('')}</select><small>${r.matches.length}경기</small></div>
   <button data-move="1" data-key="${key}" aria-label="다음 라운드" ${r === rounds[rounds.length - 1] ? 'disabled' : ''}>›</button></div>`;
 
+// 팀의 최근 5경기 승무패 (왼쪽이 오래된 경기, 오른쪽이 가장 최근)
+let formTeam = null;
+function recentForm(team) {
+  return rounds.flatMap(r => r.matches).filter(m => m.status === 'finished' && m.score && (m.home === team || m.away === team))
+    .sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff)).slice(-5)
+    .map(m => { const d = (m.score[0] - m.score[1]) * (m.home === team ? 1 : -1); return d > 0 ? ['w', '승'] : d < 0 ? ['l', '패'] : ['d', '무']; });
+}
+function formPop() {
+  if (!formTeam) return '';
+  const list = recentForm(formTeam);
+  return `<div class="pop"><div class="info" role="dialog" aria-modal="true" aria-label="${TEAMS[formTeam]} 최근 전적"><button class="x" data-formclose aria-label="닫기">✕</button>
+    <div class="vs">${logo(formTeam)}<b>${TEAMS[formTeam]}</b></div>
+    ${list.length ? `<ol class="form">${list.map(([k, t]) => `<li class="${k}">${t}</li>`).join('')}</ol><span>최근 ${list.length}경기 · 오른쪽이 가장 최근</span>` : '<span>아직 끝난 경기가 없어요.</span>'}</div></div>`;
+}
+const teamButton = (code, inner, cls = '') => `<button class="${cls}" data-form="${code}" aria-label="${TEAMS[code]} 최근 5경기 보기">${inner}</button>`;
+
 const badge = n => `<i class="pt p${n}">${n}점</i>`;
 function board() {
   const r = rounds.find(x => x.no === (viewNo.board || boardDefault()));
@@ -55,7 +71,7 @@ function board() {
       ${logo(m.home)}<b>${done ? m.score[0] : m.status === 'postponed' ? '연' : '-'}</b>
       <b>${done ? m.score[1] : m.status === 'postponed' ? '기' : '-'}</b>${logo(m.away)}</button></th>`; }).join('');
   const picked = r.matches.find(m => m.id === matchOpen);
-  const info = !picked ? '' : `<div class="pop"><div class="info" role="dialog" aria-modal="true" aria-label="경기 정보"><button class="x" data-match="${picked.id}" aria-label="닫기">✕</button><div class="vs">${logo(picked.home)}<b>${TEAMS[picked.home]} vs ${TEAMS[picked.away]}</b>${logo(picked.away)}</div><span>${fmt(picked.kickoff)} (한국시간)</span><span>${STADIUMS[picked.home]}</span></div></div>`;
+  const info = !picked || formTeam ? '' : `<div class="pop"><div class="info" role="dialog" aria-modal="true" aria-label="경기 정보"><button class="x" data-match="${picked.id}" aria-label="닫기">✕</button><div class="vs">${teamButton(picked.home, logo(picked.home), 'crest')}<b>${TEAMS[picked.home]} vs ${TEAMS[picked.away]}</b>${teamButton(picked.away, logo(picked.away), 'crest')}</div><span>${fmt(picked.kickoff)} (한국시간)</span><span>${STADIUMS[picked.home]}</span></div></div>`;
   const body = rows.map(row => { const p = player(row.id); const shown = !open && (res.done || r.matches.some(m => m.status === 'finished'));
     return `<tr class="${row.id === state.me ? 'mine' : ''}">
     <th scope="row"><button class="who" data-who="${p.id}" aria-label="${esc(p.nick)} 프로필 보기"><span class="badge ${shown && row.rank <= 3 ? 'medal' + row.rank : ''}">${shown ? row.rank : '-'}</span>${avatarSVG(p.look, 17)}<span class="nm">${esc(p.nick)}<small class="real">${esc(p.name)}</small>${row.late ? '<em>지각 -2.5</em>' : ''}</span></button></th>
@@ -89,6 +105,7 @@ function peek(step) {
   const el = document.createElement('div'); el.className = 'peek'; el.inert = true; el.innerHTML = tab === 'board' ? board() : sheet();
   viewNo[tab] = saved; notice = savedNotice;
   el.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+  el.querySelectorAll('[data-submit]').forEach(x => x.remove());
   return el;
 }
 // 양옆 라운드는 손대기 전에 미리, 한 번에 하나씩 만들어 숨겨 둠 (밀기 시작할 때 멈칫하지 않게)
@@ -176,8 +193,21 @@ function sheet() {
     ${any ? `<button class="dice" data-dice="${r.no}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><circle cx="8.500" cy="8.500" r="1.700"/><circle cx="12" cy="12" r="1.700"/><circle cx="15.500" cy="15.500" r="1.700"/></g></svg>랜덤 채우기</button>` : ''}
     <div class="line sides"><span></span><span class="home">홈</span><span></span><span></span><span></span><span>원정</span><span></span></div>
     <ul class="matches">${r.matches.map(m => `<li><span class="when">${short(m.kickoff)}</span>
-      <div class="line">${step(m, 0)}<span class="home side">${TEAMS[m.home]}${logo(m.home)}</span>${input(m, 0)}<span>:</span>${input(m, 1)}<span class="side">${logo(m.away)}${TEAMS[m.away]}</span>${step(m, 1)}</div></li>`).join('')}</ul>
-    <p class="status ${notice === '저장했어요.' ? '' : 'warn'}" role="alert">${notice}</p>${any ? `<button class="primary" data-submit="${r.no}">${mine ? '수정 저장' : '제출하기'}</button>` : ''}`;
+      <div class="line">${step(m, 0)}${teamButton(m.home, TEAMS[m.home] + logo(m.home), 'home side')}${input(m, 0)}<span>:</span>${input(m, 1)}${teamButton(m.away, logo(m.away) + TEAMS[m.away], 'side')}${step(m, 1)}</div></li>`).join('')}</ul>
+    <p class="status ${notice === '저장했어요.' ? '' : 'warn'}" role="alert">${notice}</p>${any ? submitButton(r, mine, d) : ''}`;
+}
+// 낸 그대로면 '제출 완료'(색 없음), 하나라도 바꾸면 '수정 저장'
+const changed = (r, mine, d) => r.matches.some(m => m.status === 'scheduled' && Date.parse(m.kickoff) > Date.now()
+  && [0, 1].some(i => String(d[m.id]?.[i] ?? '') !== String(mine.preds[m.id]?.[i] ?? '')));
+function submitButton(r, mine, d) {
+  const same = !!mine && !changed(r, mine, d);
+  return `<button class="primary ${same ? 'done' : ''}" data-submit="${r.no}" ${same ? 'disabled' : ''}>${!mine ? '제출하기' : same ? '제출 완료' : '수정 저장'}</button>`;
+}
+function markSubmit() {                 // 점수를 바꾸는 즉시 버튼 글자를 맞춤
+  const b = $('#dock [data-submit]'); if (!b) return;
+  const r = rounds.find(x => x.no === Number(b.dataset.submit)), mine = entriesOf(r.no)[state.me]; if (!mine) return;
+  b.outerHTML = submitButton(r, mine, drafts[r.no]);
+  if (notice === '저장했어요.') { notice = ''; const p = $('#view > [role=alert]'); if (p) p.textContent = ''; }
 }
 
 // 입력 가능한 경기를 무작위 스코어로 채움 (제출은 따로)
@@ -393,7 +423,10 @@ function render() {
   const old = $('.board'), keep = old && [old.dataset.no, old.scrollLeft];
   const scrolled = $('.person .scroll')?.scrollTop;
   const body = me() && !rounds.length ? '<p class="status">경기 일정을 아직 받지 못했어요. 잠시 뒤에 다시 열어주세요.</p>' : !joined ? join() : ({ board, sheet, stats, profile })[tab]();
-  $('#view').innerHTML = joined ? (inSub() ? `<div class="page">${SUBTITLE}<div class="flow">${body}</div></div>` : body) + personPop() + inboxPop() : body;
+  $('#view').innerHTML = joined ? (inSub() ? `<div class="page">${SUBTITLE}<div class="flow">${body}</div></div>` : body) + personPop() + inboxPop() + formPop() : body;
+  // 제출 버튼은 밀리는 화면 밖에 두어 라운드를 넘길 때도 제자리에 있게 함
+  const submitEl = joined && tab === 'sheet' && $('#view > [data-submit]');
+  $('#dock').replaceChildren(...(submitEl ? [submitEl] : []));
   if (scrolled && $('.person .scroll')) $('.person .scroll').scrollTop = scrolled;
   lockPage(!!$('#view > .pop'));
   const now = $('.board');
@@ -407,22 +440,24 @@ function render() {
 }
 
 document.addEventListener('click', async e => {
-  if (e.target.classList.contains('pop')) { matchOpen = viewing = null; inboxOpen = false; return render(); }
+  if (e.target.classList.contains('pop')) { if (formTeam) { formTeam = null; return render(); } matchOpen = viewing = null; inboxOpen = false; return render(); }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
   if (b.id === 'bell') return openInbox();
   if (d.notice) return goNotice(inbox.find(n => n.id === Number(d.notice)));
   if (d.push !== undefined) { await Push.enable(); }
   else if (d.inboxclose !== undefined) inboxOpen = false;
+  else if (d.form) formTeam = d.form;
+  else if (d.formclose !== undefined) formTeam = null;
   else if (d.colorPick) { me().color = d.colorPick; saveMe(); }
-  else if (d.tab) { matchOpen = viewing = null; inboxOpen = false; alertError = ''; tab = d.tab; closet = false; scrollTo(0, 0); notice = ''; viewNo = { board:null, sheet:null }; }
+  else if (d.tab) { matchOpen = viewing = null; inboxOpen = false; formTeam = null; alertError = ''; tab = d.tab; closet = false; scrollTo(0, 0); notice = ''; viewNo = { board:null, sheet:null }; }
   else if (d.move) { const cur = viewNo[d.key] || (d.key === 'board' ? boardDefault() : sheetDefault()); viewNo[d.key] = rounds[rounds.findIndex(r => r.no === cur) + Number(d.move)].no; notice = ''; }
   else if (d.cat) statCat = d.cat;
   else if (d.closet) { closet = d.closet === '0' ? false : d.closet; renamed = false; delete texts.nick; delete texts.name; scrollTo(0, 0); }
   else if (d.stepScore) {
     const no = viewNo.sheet || sheetDefault(), v = drafts[no][d.m] || (drafts[no][d.m] = ['', '']), i = Number(d.i);
     v[i] = String(v[i] === '' || v[i] == null ? 0 : Math.max(0, Math.min(99, Number(v[i]) + Number(d.stepScore))));
-    document.getElementById(`s-${d.m}-${i}`).value = v[i]; return;
+    document.getElementById(`s-${d.m}-${i}`).value = v[i]; return markSubmit();
   }
   else if (d.alert) { const a = alertsOf(me()); a[d.alert] = !a[d.alert]; me().alerts = a; saveMe(); }
   else if (d.untime) { const a = alertsOf(me()); a.times = a.times.filter(x => x !== Number(d.untime)); me().alerts = a; alertError = ''; saveMe(); }
@@ -465,6 +500,7 @@ document.addEventListener('input', e => {
   t.value = t.value.replace(/\D/g, '');
   const no = viewNo.sheet || sheetDefault(), v = drafts[no][t.dataset.m] || (drafts[no][t.dataset.m] = ['', '']);
   v[Number(t.dataset.i)] = t.value;
+  markSubmit();
 });
 document.addEventListener('submit', async e => {
   e.preventDefault();

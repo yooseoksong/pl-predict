@@ -111,6 +111,8 @@ if (!window.PHONE_FRAME) (() => {
   const icon = tip.querySelector('svg'), words = tip.querySelector('span');
   const NEED = 70;                                     // 이만큼 당겨야 새로고침
   let p = null, busy = false;
+  const page = () => document.querySelectorAll('#title, #view, #bell');
+  const shift = (y, smooth) => page().forEach(el => { el.style.transition = smooth ? 'transform .22s ease' : ''; el.style.transform = y ? `translateY(${y}px)` : ''; });
   // state: '' 숨김, 'pull' 당기는 중, 'spin' 불러오는 중, 그 밖의 글자는 실패 안내
   const show = (state, y, turn = 0) => {
     words.textContent = state === 'pull' || state === 'spin' ? '' : state;
@@ -125,21 +127,23 @@ if (!window.PHONE_FRAME) (() => {
   document.addEventListener('touchmove', e => {
     if (!p) return;
     const dx = e.touches[0].clientX - p.x, dy = e.touches[0].clientY - p.y;
-    if (window.dragging || (!p.dy && Math.abs(dx) > Math.abs(dy))) { p = null; return show('', 0); }   // 좌우 밀기는 그대로
+    if (window.dragging || (!p.dy && Math.abs(dx) > Math.abs(dy))) { p = null; shift(0); return show('', 0); }   // 좌우 밀기는 그대로
     p.dy = Math.max(0, dy);
-    show(p.dy < 12 ? '' : 'pull', Math.min(p.dy / 2, 46), p.dy * 3);
+    const y = Math.min(p.dy / 2, 56);
+    shift(y); show(p.dy < 12 ? '' : 'pull', Math.max(0, y - 44) + 8, p.dy * 3);
   }, { passive: true });
   const end = async e => {
     if (!p) return;
     const go = e.type === 'touchend' && p.dy >= NEED; p = null;
-    if (!go) return show('', 0);
-    busy = true; show('spin', 36);
+    if (!go) { shift(0, true); return show('', 0); }
+    busy = true; shift(48, true); show('spin', 10);
     const began = Date.now();
     try {
       await refresh(); await loadInbox(); render();
       await new Promise(ok => setTimeout(ok, 600 - (Date.now() - began)));      // 너무 빨리 사라져 안 보이지 않게
-      show(SERVER && !fixtureInfo.live ? '연결을 확인해 주세요' : '', 36);
-    } catch (err) { show('불러오지 못했어요', 36); }
+      show(SERVER && !fixtureInfo.live ? '연결을 확인해 주세요' : '', 10);
+    } catch (err) { show('불러오지 못했어요', 10); }
+    shift(0, true);
     setTimeout(() => { show('', 0); busy = false; }, words.textContent ? 1500 : 0);
   };
   document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
