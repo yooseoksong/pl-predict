@@ -358,3 +358,7 @@ body[data-tab=profile].swipeable .page{padding-bottom:96px}
 .gome{display:flex;flex-direction:column;align-items:center;align-self:center;gap:4px;border:0;background:none;padding:0;color:inherit;font:inherit;cursor:pointer}
 
 .pin{-webkit-text-security:disc}.join .status:empty{display:none}
+
+/* 빈 곳에서도 좌우 밀기 */
+html:has(body.swipeable),body.swipeable{touch-action:pan-y}
+body.swipeable{min-height:100dvh}

@@ -7,8 +7,8 @@ if (!window.PHONE_FRAME) (() => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let s = null;
-  view.addEventListener('pointerdown', e => {
-    if (!e.isPrimary || window.dragging || !canSwipe() || e.target.closest('.pop, select')) return;
+  document.addEventListener('pointerdown', e => {          // 내용 아래 빈 곳에서 밀어도 되도록 화면 전체에서 받음
+    if (!e.isPrimary || window.dragging || !canSwipe() || e.target.closest('.pop, select, #tabs')) return;
     s = { x: e.clientX, y: e.clientY, dx: 0, on: false, t: Date.now(), back: inSub(), v: 0, px: e.clientX, pt: e.timeStamp };
   });
   addEventListener('pointermove', e => {

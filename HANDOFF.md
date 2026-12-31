@@ -5,7 +5,7 @@
 ## 0. 먼저 알아둘 것
 - 친구 6명이 프리미어리그 라운드별 스코어를 맞히는 아이폰용 웹 앱. 상금은 화면에 표시만 하고 앱에서 돈이 오가지 않음
 - 빌드 도구 없는 HTML/CSS/JS. `index.html` 을 열면 실행. 규칙 테스트: `node tests/rules.test.js`
-- 서버는 Supabase (`supabase/setup.sql`, `js/config.js`, `js/server.js`). 게시는 GitHub Pages 예정(Netlify 안 씀). 푸시 알림 없음
+- 서버는 Supabase (`supabase/setup.sql`, `js/config.js`, `js/server.js`). 게시는 GitHub Pages 예정(Netlify 안 씀). 푸시 알림은 아래 5번
 - 설명은 한국어로 쉽게
 - 화면 디자인과 동작은 앱 주인이 여러 번 고쳐 확정한 것. 요청 없이 바꾸지 말 것
 
@@ -45,13 +45,14 @@
 - 마감이 지난 라운드는 `state.frozen` 에 고정(실시간 데이터일 때만). 연기됐거나 라운드 중앙값에서 7일 넘게 옮겨진 경기는 빠져서 새 라운드로 감
 - `snapshot.js` 는 연결 실패용 예비 일정(openfootball). 9/20 이후 결과가 없음
 
-## 5. 할 일 ③ 푸시 알림
+## 5. 푸시 알림
 - 문구: `js/notices.js` 의 `buildNotice(kind, ctx)`. **별명이 아닌 본명** 사용, 센스 있고 재밌는 톤
 - 참가자 설정 `alerts` = { on, times[](마감 몇 분 전, 최대 6개·7일 이내), reply, reaction, comment, result, witty }. 기본 times [720,180], comment 만 꺼짐
 - 마감 알림은 미제출자에게만. 분 단위이므로 1분마다 예약 확인. 마감이 바뀌면 다시 계산
 - `witty` 가 false 면 지난 라운드 결과(1등·꼴찌·지각)를 넘기지 않기
 - 내 댓글에 답글·반응: 바로 전송 (본인 것 제외, 반응은 묶어서)
-- 서비스 워커·VAPID·서버 예약 작업 필요 (아직 없음). HTTPS 필수, 아이폰은 iOS 16.4+ 에서 홈 화면에 추가 후 버튼으로 권한 허용
+- 구성: `sw.js`, `js/push.js`(권한·등록), `supabase/push.sql`(1분마다 `app.push_tick`), Edge Function `push`(`tools/build-push.js` 로 만듦. VAPID 비밀키가 들어가므로 커밋 금지, JWT 검사 끔). 공개키는 `js/config.js`. 실제 Supabase 발송은 아직 확인 전.
+- HTTPS 필수, 아이폰은 iOS 16.4+ 에서 홈 화면에 추가 후 버튼으로 권한 허용
 
 ## 6. 배포
 - GitHub Pages (`main` 브랜치 루트), 공개 저장소. **본명·비밀번호·secret key 를 커밋하지 말 것**

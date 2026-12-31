@@ -302,7 +302,7 @@ function profile() {
     `<button data-color-pick="${k}" aria-pressed="${k === theme}"><i style="background:${c}"></i>${name}</button>`).join('')}</div>`;
   if (closet === 'alerts') {
     const a = alertsOf(p);
-    return `${BACK}<h3>알림 설정</h3>${toggle('on', '푸시 알림 받기', '끄면 아무 알림도 오지 않아요', a.on)}
+    return `${BACK}<h3>알림 설정</h3>${Push.box()}${toggle('on', '푸시 알림 받기', '끄면 아무 알림도 오지 않아요', a.on)}
       <h3>마감 알림 (미제출일 때만)</h3>
       <ul class="times">${a.times.map(t => `<li><span>마감 ${span(t)} 전<small>${clock(t)}</small></span><button data-untime="${t}" aria-label="${span(t)} 전 알림 삭제">✕</button></li>`).join('') || '<li><span>마감 알림이 없어요.</span></li>'}</ul>
       <form id="before" class="addtime"><fieldset ${a.on ? '' : 'disabled'}><legend>마감 얼마 전</legend>
@@ -312,8 +312,7 @@ function profile() {
         <select id="ad" aria-label="날짜"><option value="1">전날</option><option value="2">이틀 전</option><option value="3">3일 전</option></select>
         <input id="at-time" type="time" value="21:00" required aria-label="시각"><button>추가</button></fieldset></form>
       <p class="status warn" role="alert">${alertError}</p>
-      <h3>그 밖의 알림</h3>${TOGGLES.map(([k, name, sub]) => toggle(k, name, sub, a[k], !a.on)).join('')}
-      <p class="status">지금은 설정만 저장돼요. 알림은 서버를 연결한 뒤부터 와요.</p>`;
+      <h3>그 밖의 알림</h3>${TOGGLES.map(([k, name, sub]) => toggle(k, name, sub, a[k], !a.on)).join('')}`;
   }
   if (closet) {
     const pick = (kind, set) => `<div class="chips">${Object.entries(set).map(([k, v]) => `<button data-wear="${kind}" data-val="${k}" aria-pressed="${p.look[kind] === k}"><span class="sw" style="background:${v.body || v.color}"></span>${v.name}</button>`).join('')}</div>`;
@@ -409,7 +408,8 @@ document.addEventListener('click', async e => {
   if (e.target.classList.contains('pop')) { matchOpen = viewing = null; return render(); }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
-  if (d.colorPick) { me().color = d.colorPick; saveMe(); }
+  if (d.push !== undefined) { await Push.enable(); }
+  else if (d.colorPick) { me().color = d.colorPick; saveMe(); }
   else if (d.tab) { matchOpen = viewing = null; alertError = ''; tab = d.tab; closet = false; scrollTo(0, 0); notice = ''; viewNo = { board:null, sheet:null }; }
   else if (d.move) { const cur = viewNo[d.key] || (d.key === 'board' ? boardDefault() : sheetDefault()); viewNo[d.key] = rounds[rounds.findIndex(r => r.no === cur) + Number(d.move)].no; notice = ''; }
   else if (d.cat) statCat = d.cat;
@@ -480,7 +480,7 @@ document.addEventListener('submit', e => {
   if (e.target.id !== 'join') return;
   enter($('#nick').value.trim(), $('#name').value.trim(), $('#pin').value.trim());
 });
-(async () => { if (window.PHONE_FRAME) return; await refresh(); render();
+(async () => { if (window.PHONE_FRAME) return; await refresh(); render(); Push.check();
   setInterval(async () => { await refresh(); if (!window.dragging && me() && (tab === 'board' || tab === 'stats' || $('#view > .ranking')) && !/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); }, 30000);
   setInterval(async () => {              // 마감 타이머
     const el = $('.timer'); if (!el) return;
