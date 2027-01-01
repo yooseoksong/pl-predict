@@ -434,3 +434,8 @@ body[data-tab=board] #view{padding-bottom:calc(150px + env(safe-area-inset-botto
 /* 모든 화면에서 스크롤 막대 숨김 */
 html,body,*{scrollbar-width:none}
 ::-webkit-scrollbar,html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
+
+/* 안드로이드 스크롤: body 가 스크롤 상자가 되면 크롬이 화면을 못 내림.
+   가로 넘침은 clip 으로만 자르고, 튕김 막기는 html 에만 둠 */
+body.swipeable{overflow-x:clip}
+body,body[data-tab=board]{overscroll-behavior:auto}

@@ -168,7 +168,7 @@ if (!window.PHONE_FRAME) (() => {
 })();
 
 // 화면 끝에서 더 끌어도 아래 탭 바가 같이 딸려 움직이지 않게 (아이폰의 튕김 막기)
-if (!window.PHONE_FRAME) (() => {
+if (!window.PHONE_FRAME && /iPhone|iPad/.test(navigator.userAgent)) (() => {
   let x = 0, y = 0, sideways = null;
   document.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; sideways = null; }, { passive: true });
   document.addEventListener('touchmove', e => {
