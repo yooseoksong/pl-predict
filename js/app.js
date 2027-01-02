@@ -66,8 +66,8 @@ function board() {
   const rows = open ? state.players.map(p => ({ id:p.id, preds:{}, points:{} })) : [...res.rows];
   rows.sort((a, b) => (ranked || res.done ? a.rank - b.rank : 0) || byName(player(a.id), player(b.id)));
   const head = r.matches.map(m => {
-    const done = m.status === 'finished';
-    return `<th scope="col"><button class="match ${done ? 'done' : open ? '' : 'wait'}" data-match="${m.id}" aria-pressed="${matchOpen === m.id}" aria-label="${TEAMS[m.home]} 대 ${TEAMS[m.away]} 경기 정보">
+    const live = m.status === 'live' && m.score, done = m.status === 'finished' || live;   // 경기 중에는 현재 스코어를 빨간 글씨로
+    return `<th scope="col"><button class="match ${live ? 'wait live' : done ? 'done' : open ? '' : 'wait'}" data-match="${m.id}" aria-pressed="${matchOpen === m.id}" aria-label="${TEAMS[m.home]} 대 ${TEAMS[m.away]} 경기 정보">
       ${logo(m.home)}<b>${done ? m.score[0] : m.status === 'postponed' ? '연' : '-'}</b>
       <b>${done ? m.score[1] : m.status === 'postponed' ? '기' : '-'}</b>${logo(m.away)}</button></th>`; }).join('');
   const picked = r.matches.find(m => m.id === matchOpen);

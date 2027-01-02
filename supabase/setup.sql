@@ -117,9 +117,11 @@ begin
 
   insert into fixtures (id, home, away, kickoff, status, score_h, score_a)
   select h.code || '-' || a.code, h.code, a.code, (f ->> 'kickoff_time')::timestamptz,
-         case when f ->> 'kickoff_time' is null then 'postponed' when done then 'finished' else 'scheduled' end,
-         case when done then (f ->> 'team_h_score')::int end, case when done then (f ->> 'team_a_score')::int end
-  from (select f, (coalesce((f ->> 'finished')::boolean, false) or coalesce((f ->> 'finished_provisional')::boolean, false)) and f ->> 'team_h_score' is not null as done
+         case when f ->> 'kickoff_time' is null then 'postponed' when done then 'finished' when live then 'live' else 'scheduled' end,
+         case when done or live then (f ->> 'team_h_score')::int end, case when done or live then (f ->> 'team_a_score')::int end
+  -- live: 경기 중. 스코어는 보여주기만 하고 승점은 끝난 뒤(finished)에 계산
+  from (select f, (coalesce((f ->> 'finished')::boolean, false) or coalesce((f ->> 'finished_provisional')::boolean, false)) and f ->> 'team_h_score' is not null as done,
+               coalesce((f ->> 'started')::boolean, false) and f ->> 'team_h_score' is not null as live
         from jsonb_array_elements(list) f) x
   join teams h on h.fpl_id = (f ->> 'team_h')::int join teams a on a.fpl_id = (f ->> 'team_a')::int
   on conflict (id) do update set kickoff = excluded.kickoff, status = excluded.status, score_h = excluded.score_h, score_a = excluded.score_a;
