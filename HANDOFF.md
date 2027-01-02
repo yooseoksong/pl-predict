@@ -36,7 +36,7 @@
 
 ## 3. 서버 구조
 - 표는 `app` 스키마(Data API 비노출, RLS). 앱은 `public.pl_*` 함수만 호출. 마감·지각·가리기·PIN(bcrypt, 5회 틀리면 10분 잠금)은 서버가 검사
-- `app.sync_fixtures()` 를 pg_cron 이 2분마다 실행해 FPL 에서 일정·결과를 받음. 실제 Supabase 에서 FPL 접속 확인함 (상태: `select * from app.sync_log`)
+- pg_cron 이 30초마다 `app.sync_tick()` 을 부르고, 경기 중(킥오프 뒤 3시간 안, 아직 안 끝남)이면 매번, 아니면 2분에 한 번 `app.sync_fixtures()` 로 FPL 에서 일정·결과를 받음. 경기 중 스코어는 상태 `live` 로 저장(승점은 화면에서 예상으로만 표시). 실제 Supabase 에서 FPL 접속 확인함 (상태: `select * from app.sync_log`)
 - 라운드 구성은 `app.refresh_rounds()` (= `js/rules.js` 의 `buildRounds`, 고치면 둘 다 고칠 것)
 - 예측은 경기별 저장(`app.preds`), 변경 이력은 `app.history`
 - `setup.sql` 의 `__MEMBERS__` 자리에 `('이름'),('이름')` 을 넣어 실행. 비밀번호 초기화: `update app.members set pin_hash = null where name = '이름';`

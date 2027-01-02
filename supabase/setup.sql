@@ -106,7 +106,8 @@ begin
     delete from teams where true;
     insert into teams select (t ->> 'id')::int, t ->> 'short_name' from jsonb_array_elements(r.content::jsonb -> 'teams') t;
   end if;
-  select * into r from extensions.http_get('https://fantasy.premierleague.com/api/fixtures/');
+  -- FPL 앞단 캐시가 몇 분 지난 자료를 주기도 해서, 주소 끝에 매번 다른 값을 붙여 새 자료를 받음
+  select * into r from extensions.http_get('https://fantasy.premierleague.com/api/fixtures/?_=' || floor(extract(epoch from clock_timestamp()))::bigint);
   if r.status <> 200 then raise exception '경기 목록 응답 %', r.status; end if;
   list := r.content::jsonb;
   if jsonb_array_length(list) <> 380 then raise exception '경기 수가 380이 아님'; end if;
@@ -262,7 +263,16 @@ do $$ declare f text; begin
   end loop;
 end $$;
 
--- 2분마다 일정·결과를 받음
-select cron.schedule('pl-sync', '*/2 * * * *', 'select app.sync_fixtures()');
+-- 경기 중(킥오프 뒤 3시간 안, 아직 안 끝남)이면 30초마다, 아니면 2분마다 일정·결과를 받음
+create or replace function app.sync_tick() returns text language plpgsql set search_path = app, pg_temp as $$
+begin
+  if exists (select 1 from fixtures where status <> 'finished' and kickoff <= now() and kickoff > now() - interval '3 hours')
+     or (extract(minute from now())::int % 2 = 0 and extract(second from now()) < 30) then   -- 30초 간격 중 2분에 한 번만 걸림
+    return sync_fixtures();
+  end if;
+  return '건너뜀';
+end $$;
+revoke execute on function app.sync_tick() from public;
+select cron.schedule('pl-sync', '30 seconds', 'select app.sync_tick()');
 -- 지금 한 번 받기. 결과 칸에 "성공" 이 보여야 합니다
 select app.sync_fixtures() as "결과";
