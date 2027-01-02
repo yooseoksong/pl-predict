@@ -441,3 +441,4 @@ body.swipeable{overflow-x:clip}
 body,body[data-tab=board]{overscroll-behavior:auto}
 /* 경기 중: 현재 스코어 */
 .board .match.live b{color:var(--bad)}
+.board .pick.live small,.livenote{color:var(--bad)}

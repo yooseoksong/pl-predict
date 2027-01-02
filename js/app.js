@@ -62,7 +62,8 @@ function board() {
   const paid = !!RULES.prizes[res.rows.length];
   const missing = state.players.filter(p => !entriesOf(r.no)[p.id]);
   // 마감 전에는 참가자만 보여주고 예측은 가림
-  const ranked = !open && r.matches.some(m => m.status === 'finished') && new Set(res.rows.map(x => x.total)).size > 1;
+  const begun = r.matches.some(m => m.status === 'finished') || res.live;   // 끝났거나 경기 중인 경기가 있음
+  const ranked = !open && begun && new Set(res.rows.map(x => x.total)).size > 1;
   const rows = open ? state.players.map(p => ({ id:p.id, preds:{}, points:{} })) : [...res.rows];
   rows.sort((a, b) => (ranked || res.done ? a.rank - b.rank : 0) || byName(player(a.id), player(b.id)));
   const head = r.matches.map(m => {
@@ -72,17 +73,17 @@ function board() {
       <b>${done ? m.score[1] : m.status === 'postponed' ? '기' : '-'}</b>${logo(m.away)}</button></th>`; }).join('');
   const picked = r.matches.find(m => m.id === matchOpen);
   const info = !picked || formTeam ? '' : `<div class="pop"><div class="info" role="dialog" aria-modal="true" aria-label="경기 정보"><button class="x" data-match="${picked.id}" aria-label="닫기">✕</button><div class="vs">${teamButton(picked.home, logo(picked.home), 'crest')}<b>${TEAMS[picked.home]} vs ${TEAMS[picked.away]}</b>${teamButton(picked.away, logo(picked.away), 'crest')}</div><span>${fmt(picked.kickoff)} (한국시간)</span><span>${STADIUMS[picked.home]}</span></div></div>`;
-  const body = rows.map(row => { const p = player(row.id); const shown = !open && (res.done || r.matches.some(m => m.status === 'finished'));
+  const body = rows.map(row => { const p = player(row.id); const shown = !open && (res.done || begun);
     return `<tr class="${row.id === state.me ? 'mine' : ''}">
     <th scope="row"><button class="who" data-who="${p.id}" aria-label="${esc(p.nick)} 프로필 보기"><span class="badge ${shown && row.rank <= 3 ? 'medal' + row.rank : ''}">${shown ? row.rank : '-'}</span>${avatarSVG(p.look, 17)}<span class="nm">${esc(p.nick)}<small class="real">${esc(p.name)}</small>${row.late ? '<em>지각 -2.5</em>' : ''}</span></button></th>
     ${r.matches.map(m => { const v = row.preds[m.id], pt = row.points[m.id];
-      return `<td><div class="pick ${pt === undefined ? '' : 'p' + pt} ${!open && m.status !== 'finished' ? 'wait' : ''}">${open ? '<b class="hide">?</b><b class="hide">?</b>' : `<b>${v ? v[0] : '-'}</b><b>${v ? v[1] : '-'}</b>`}<small>${pt === undefined ? '&nbsp;' : pt + '점'}</small></div></td>`; }).join('')}
+      return `<td><div class="pick ${pt === undefined ? '' : 'p' + pt} ${!open && m.status !== 'finished' ? 'wait' : ''} ${m.status === 'live' && pt !== undefined ? 'live' : ''}">${open ? '<b class="hide">?</b><b class="hide">?</b>' : `<b>${v ? v[0] : '-'}</b><b>${v ? v[1] : '-'}</b>`}<small>${pt === undefined ? '&nbsp;' : pt + '점'}</small></div></td>`; }).join('')}
     <td class="total">${open ? '-' : row.total}</td></tr>`; }).join('');
   const prizes = res.rows.map(row => `<li class="${row.rank === 1 ? 'first' : ''}"><span class="no">${row.rank}</span><button class="name nm" data-who="${row.id}">${label(player(row.id))}</button>
     <span class="score">${row.total}점</span><b class="money ${row.prize < 0 ? 'neg' : ''}">${won(row.prize)}</b></li>`).join('');
   return roundNav('board', r)
     + (open ? deadlineBox(r) + '<p class="status">마감 후에 모두의 예측이 공개돼요.</p>'
-            : `<p class="status">${res.done ? '라운드 종료' : `진행 중 · ${r.matches.filter(m => m.status === 'finished').length}경기 종료`} </p>`)
+            : `<p class="status">${res.done ? '라운드 종료' : `진행 중 · ${r.matches.filter(m => m.status === 'finished').length}경기 종료${res.live ? ' · <span class="livenote">빨간 점수는 지금 스코어로 끝날 때의 예상</span>' : ''}`} </p>`)
     + info + `<div class="board"><table><thead><tr><th class="label"><span>홈</span><span>원정</span></th>${head}<th class="total">총점</th></tr></thead><tbody>${body}</tbody></table></div>`
     + (open ? '' : `${missing.length ? `<p class="status">미제출: ${missing.map(label).join(', ')}</p>` : ''}
       ${!res.done ? '' : `<h3>상금 배분</h3>
@@ -171,8 +172,8 @@ function rankBox(r) {
   const res = roundResult(r, entriesOf(r.no)), played = r.matches.filter(m => m.status === 'finished').length;
   const paid = res.done && !!RULES.prizes[res.rows.length];
   const rows = [...res.rows].sort((a, b) => a.rank - b.rank || byName(player(a.id), player(b.id)));
-  const title = res.done ? '최종 순위' : played ? `현재 순위 · ${played}경기 종료` : '마감됨 · 아직 끝난 경기가 없어요';
-  const items = !res.done && !played ? '' : rows.map(row => { const p = player(row.id);
+  const title = res.done ? '최종 순위' : res.live ? `예상 순위 · 경기 중 스코어 반영` : played ? `현재 순위 · ${played}경기 종료` : '마감됨 · 아직 끝난 경기가 없어요';
+  const items = !res.done && !played && !res.live ? '' : rows.map(row => { const p = player(row.id);
     return `<li class="${row.id === state.me ? 'mine' : ''}"><span class="badge ${row.rank <= 3 ? 'medal' + row.rank : ''}">${row.rank}</span>
       <button class="name" data-who="${p.id}">${label(p)}</button><span class="pts">${row.total}점${paid ? `<b class="${row.prize < 0 ? 'neg' : ''}">${won(row.prize)}</b>` : ''}</span></li>`; }).join('');
   return `<div class="ranking"><p><b>${title}</b><span>마감 ${fmt(r.deadline)}</span></p>

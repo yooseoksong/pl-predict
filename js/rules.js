@@ -63,12 +63,13 @@ function buildRounds(fixtures, frozen = []) {
 }
 
 // 라운드 결과. entries: { playerId: {preds:{matchId:[h,a]}, late:bool} }
+// 경기 중(live)인 경기는 지금 스코어로 끝난다고 보고 승점·순위에 넣음. live 가 true 면 예상값이 섞여 있다는 뜻
 function roundResult(round, entries) {
   const played = round.matches.filter(m => m.status !== 'postponed');
   const done = played.length > 0 && played.every(m => m.status === 'finished');
   const rows = Object.entries(entries).map(([id, e]) => {
     const points = {}; let total = e.late ? -RULES.latePenalty : 0;
-    for (const m of played) if (m.status === 'finished') {
+    for (const m of played) if (m.status === 'finished' || (m.status === 'live' && m.score)) {
       points[m.id] = scoreMatch(e.preds[m.id], m.score); total += points[m.id];
     }
     return { id, late: e.late, preds: e.preds, points, total, rank: 0, prize: 0 };
@@ -80,6 +81,6 @@ function roundResult(round, entries) {
     for (let k = i; k < j; k++) { rows[k].rank = i + 1; rows[k].prize = share; }
     i = j;
   }
-  return { rows, done };
+  return { rows, done, live: played.some(m => m.status === 'live' && m.score) };
 }
 if (typeof module !== 'undefined') module.exports = { RULES, scoreMatch, deadlineOf, buildRounds, roundResult };
