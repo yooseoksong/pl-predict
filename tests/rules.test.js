@@ -18,4 +18,8 @@ a.deepStrictEqual(n([...mk('2027-01-02',10),...mk('2027-01-06',10),...mk('2027-0
 const m={id:'x',status:'finished',score:[1,0]},e=(h,l)=>({preds:{x:h},late:l});
 let res=R.roundResult({matches:[m]},{a:e([1,0]),b:e([1,0]),c:e([0,1],true)});
 a.deepStrictEqual(res.rows.map(r=>r.prize),[3000,3000,-6000]);a.strictEqual(res.rows[2].total,-2.5);
+// 경기 중: 지금 스코어로 예상 승점·순위를 매기되 라운드는 끝나지 않음
+res=R.roundResult({matches:[m,{id:'y',status:'live',score:[2,2]},{id:'z',status:'scheduled'}]},{a:{preds:{x:[1,0],y:[0,0]}},b:{preds:{x:[0,1],y:[2,2]}}});
+a.deepStrictEqual(res.rows.map(r=>[r.id,r.total,r.rank]),[['a',4,1],['b',3,2]]);a.strictEqual(res.done,false);a.strictEqual(res.live,true);
+a.strictEqual(R.roundResult({matches:[m]},{a:e([1,0])}).live,false);
 console.log('rules OK');
