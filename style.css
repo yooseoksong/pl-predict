@@ -439,3 +439,5 @@ html,body,*{scrollbar-width:none}
    가로 넘침은 clip 으로만 자르고, 튕김 막기는 html 에만 둠 */
 body.swipeable{overflow-x:clip}
 body,body[data-tab=board]{overscroll-behavior:auto}
+/* 경기 중: 현재 스코어 */
+.board .match.live b{color:var(--bad)}

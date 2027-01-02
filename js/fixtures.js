@@ -27,8 +27,9 @@ function fromFPL(list, codes) {
     const home = codes[f.team_h], away = codes[f.team_a];
     if (!TEAMS[home] || !TEAMS[away]) throw new Error('모르는 팀');
     const done = (f.finished || f.finished_provisional) && f.team_h_score != null;
+    const live = f.started && f.team_h_score != null;
     return { id: home + '-' + away, home, away, kickoff: f.kickoff_time,
-      status: !f.kickoff_time ? 'postponed' : done ? 'finished' : 'scheduled', score: done ? [f.team_h_score, f.team_a_score] : null };
+      status: !f.kickoff_time ? 'postponed' : done ? 'finished' : live ? 'live' : 'scheduled', score: done || live ? [f.team_h_score, f.team_a_score] : null };
   });
 }
 
